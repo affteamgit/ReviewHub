@@ -1,65 +1,81 @@
-import Image from "next/image";
+import Link from "next/link";
+import { createClient } from "@/utils/supabase/server";
+import CompanyCard from "@/components/CompanyCard";
+import type { CompanyWithRating } from "@/types/database";
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await createClient();
+
+  const { data: companies } = await supabase
+    .from("companies")
+    .select(`
+      *,
+      company_ratings (avg_rating, review_count)
+    `)
+    .order("created_at", { ascending: false })
+    .limit(6);
+
+  const companiesWithRatings: CompanyWithRating[] = (companies ?? []).map((c) => ({
+    ...c,
+    avg_rating: c.company_ratings?.[0]?.avg_rating ?? null,
+    review_count: c.company_ratings?.[0]?.review_count ?? 0,
+  }));
+
+  const topCompanies = [...companiesWithRatings].sort(
+    (a, b) => (b.avg_rating ?? 0) - (a.avg_rating ?? 0)
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div>
+      {/* Hero */}
+      <section className="bg-white border-b border-gray-100 py-16 px-4">
+        <div className="max-w-2xl mx-auto text-center">
+          <h1 className="text-4xl font-bold text-gray-900 leading-tight">
+            Real reviews for real companies
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-3 text-lg text-gray-500">
+            Share your experience and help others make better choices.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+          <form action="/companies" method="get" className="mt-8 flex gap-2 max-w-lg mx-auto">
+            <input
+              name="q"
+              type="search"
+              placeholder="Search companies…"
+              className="flex-1 rounded-full border border-gray-300 px-5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <button
+              type="submit"
+              className="px-6 py-2.5 text-sm font-medium text-white bg-green-600 rounded-full hover:bg-green-700 transition-colors"
+            >
+              Search
+            </button>
+          </form>
         </div>
-      </main>
+      </section>
+
+      {/* Top companies */}
+      <section className="max-w-6xl mx-auto px-4 py-12">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl font-semibold text-gray-900">Top rated companies</h2>
+          <Link href="/companies" className="text-sm text-green-600 hover:underline">
+            View all →
+          </Link>
+        </div>
+        {topCompanies.length === 0 ? (
+          <div className="text-center py-16 text-gray-400">
+            <p>No companies yet.</p>
+            <Link href="/companies/new" className="mt-2 inline-block text-green-600 hover:underline text-sm">
+              Add the first one →
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {topCompanies.map((company) => (
+              <CompanyCard key={company.id} company={company} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
